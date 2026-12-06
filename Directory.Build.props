@@ -1,0 +1,14 @@
+<Project>
+  <!-- Wspólne ustawienia dla wszystkich projektów (Quality Gate: ostrzeżenia = błędy) -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Wersja nadpisywana w pipeline: dotnet build -p:Version=1.2.3 -->
+    <Version>0.0.0-local</Version>
+    <Authors>Wojciech Szlosek (64274); Karol Wojtas (64410)</Authors>
+  </PropertyGroup>
+</Project>
