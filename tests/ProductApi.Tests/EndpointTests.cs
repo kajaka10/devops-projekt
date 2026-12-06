@@ -27,7 +27,7 @@ public class EndpointTests(WebApplicationFactory<Program> factory)
         var products = await _client.GetFromJsonAsync<List<Product>>("/products");
 
         Assert.NotNull(products);
-        Assert.Equal(5, products.Count);
+        Assert.Equal(6, products.Count);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class EndpointTests(WebApplicationFactory<Program> factory)
         var products = await _client.GetFromJsonAsync<List<Product>>("/products?category=Peryferia");
 
         Assert.NotNull(products);
-        Assert.Equal(2, products.Count);
+        Assert.Equal(3, products.Count);
         Assert.All(products, p => Assert.Equal("Peryferia", p.Category));
     }
 

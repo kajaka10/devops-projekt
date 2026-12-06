@@ -10,6 +10,7 @@ public sealed class ProductCatalog
         new(3, "Monitor 27\"", "Monitory", 1199.00m),
         new(4, "Laptop 14\"", "Komputery", 4299.00m),
         new(5, "Słuchawki z mikrofonem", "Audio", 259.50m),
+        new(6, "Kamera internetowa", "Peryferia", 199.00m),
     ];
 
     public IReadOnlyList<Product> GetAll() => _products;

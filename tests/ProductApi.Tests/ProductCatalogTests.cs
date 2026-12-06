@@ -9,7 +9,7 @@ public class ProductCatalogTests
     {
         var products = _catalog.GetAll();
 
-        Assert.Equal(5, products.Count);
+        Assert.Equal(6, products.Count);
     }
 
     [Fact]
@@ -36,8 +36,8 @@ public class ProductCatalogTests
     }
 
     [Theory]
-    [InlineData("Peryferia", 2)]
-    [InlineData("peryferia", 2)]
+    [InlineData("Peryferia", 3)]
+    [InlineData("peryferia", 3)]
     [InlineData("Audio", 1)]
     [InlineData("Nieistniejąca", 0)]
     public void GetByCategory_FiltersIgnoringCase(string category, int expectedCount)
@@ -48,7 +48,7 @@ public class ProductCatalogTests
     [Fact]
     public void TotalValue_SumsAllPrices()
     {
-        Assert.Equal(6236.49m, _catalog.TotalValue());
+        Assert.Equal(6435.49m, _catalog.TotalValue());
     }
 
     [Fact]
