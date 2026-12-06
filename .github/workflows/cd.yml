@@ -76,7 +76,8 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Podsumowanie
-        run: echo "🐳 Obraz: \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "🐳 Obraz: \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Wdrożenie do Azure App Service
