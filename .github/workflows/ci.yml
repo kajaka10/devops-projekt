@@ -21,7 +21,7 @@ env:
 
 jobs:
   lint:
-    name: "Quality Gate: lint workflowów (actionlint)"
+    name: "Quality Gate: lint workflowów + testy skryptów"
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +30,9 @@ jobs:
         run: |
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
+
+      - name: Testy skryptu wersjonowania
+        run: bash scripts/test-next-version.sh
 
   build-test:
     name: Build, testy i Quality Gate
