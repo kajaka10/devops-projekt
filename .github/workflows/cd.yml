@@ -1,0 +1,127 @@
+# CD: po scaleniu zmian do main
+#   CI (testy + Quality Gate) -> wersja -> obraz Docker w GHCR -> wdrożenie do Azure App Service -> test dymny
+name: CD
+run-name: "CD | ${{ github.event.head_commit.message || 'uruchomienie ręczne' }}"
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+  workflow_dispatch:
+
+# Jedno wdrożenie na raz, kolejne czeka (nie przerywamy trwającego wdrożenia).
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write     # tagi i GitHub Release
+  packages: write     # publikacja obrazu do GitHub Container Registry
+  checks: write       # raport testów (CI)
+  pull-requests: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  IMAGE: ghcr.io/kajaka10/productapi
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  version:
+    name: Wersja
+    needs: ci
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Wyznacz numer wersji
+        id: version
+        run: echo "version=0.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  docker:
+    name: Publikacja obrazu (GHCR)
+    needs: version
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Logowanie do GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # token generowany automatycznie przez GitHub
+
+      - name: Build i push obrazu
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Podsumowanie
+        run: echo "🐳 Obraz: \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Wdrożenie do Azure App Service
+    needs: version
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      APP_URL: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publikacja aplikacji (Release, wersja ${{ env.VERSION }})
+        run: >
+          dotnet publish src/ProductApi/ProductApi.csproj
+          --configuration Release --output publish
+          -p:Version=${VERSION}
+
+      - name: Wdrożenie do Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          # Publish profile przechowywany wyłącznie w GitHub Secrets (środowisko "production").
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: publish
+
+      - name: Test dymny publicznego adresu
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -fsS "$APP_URL/version" || true)
+            if echo "$body" | grep -q "\"version\":\"${VERSION}\""; then
+              echo "Działa wersja ${VERSION}: $body"
+              curl -fsS "$APP_URL/health" | grep -q Healthy
+              curl -fsS "$APP_URL/products" | grep -q Klawiatura
+              echo "### 🚀 Wdrożono wersję ${VERSION}: ${APP_URL}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Próba $i: aplikacja jeszcze nie zwraca wersji ${VERSION}, czekam..."
+            sleep 10
+          done
+          echo "::error::Aplikacja nie odpowiedziała wersją ${VERSION}"
+          exit 1
