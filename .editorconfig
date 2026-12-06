@@ -1,0 +1,17 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+[tests/**/*.cs]
+# Nazwy testów w konwencji Metoda_Scenariusz_Oczekiwanie używają podkreśleń.
+dotnet_diagnostic.CA1707.severity = none
+# xUnit: ConfigureAwait nie jest potrzebne w testach.
+dotnet_diagnostic.CA2007.severity = none
