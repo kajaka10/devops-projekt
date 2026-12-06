@@ -100,7 +100,7 @@ jobs:
         run: >
           dotnet publish src/ProductApi/ProductApi.csproj
           --configuration Release --output publish
-          -p:Version=${VERSION}
+          "-p:Version=${VERSION}"
 
       - name: Wdrożenie do Azure App Service
         uses: azure/webapps-deploy@v3
