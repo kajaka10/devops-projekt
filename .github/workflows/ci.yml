@@ -95,3 +95,42 @@ jobs:
             TestResults/
             CoverageReport/
           retention-days: 30
+
+  docker:
+    name: Obraz Docker + test kontenera
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build obrazu
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: productapi:ci
+          build-args: |
+            VERSION=0.0.0-ci
+            COMMIT=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Uruchom kontener i sprawdź endpointy
+        run: |
+          docker run -d --name productapi -p 8080:8080 productapi:ci
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8080/health && break
+            sleep 1
+          done
+          echo
+          curl -fsS http://localhost:8080/health | grep -q Healthy
+          curl -fsS http://localhost:8080/products | grep -q Klawiatura
+          curl -fsS http://localhost:8080/version
+          echo
+          echo "Użytkownik w kontenerze: $(docker exec productapi id -u) (0 = root)"
+          test "$(docker exec productapi id -u)" != "0"
+
+      - name: Logi kontenera
+        if: ${{ !cancelled() }}
+        run: docker logs productapi
