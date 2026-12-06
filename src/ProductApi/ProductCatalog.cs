@@ -6,7 +6,7 @@ public sealed class ProductCatalog
     private readonly IReadOnlyList<Product> _products =
     [
         new(1, "Klawiatura mechaniczna", "Peryferia", 349.99m),
-        new(2, "Mysz bezprzewodowa", "Peryferia", 129.00m),
+        new(2, "Mysz bezprzewodowa", "Peryferia", 99.00m),
         new(3, "Monitor 27\"", "Monitory", 1199.00m),
         new(4, "Laptop 14\"", "Komputery", 4299.00m),
         new(5, "Słuchawki z mikrofonem", "Audio", 259.50m),
