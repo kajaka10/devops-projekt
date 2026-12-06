@@ -1,5 +1,6 @@
 # CD: po scaleniu zmian do main
-#   CI (testy + Quality Gate) -> wersja -> obraz Docker w GHCR -> wdrożenie do Azure App Service -> test dymny
+#   CI (testy + Quality Gate) -> wersja (SemVer) -> obraz Docker w GHCR + wdrożenie do Azure App Service
+#   -> test dymny -> tag git i GitHub Release
 name: CD
 run-name: "CD | ${{ github.event.head_commit.message || 'uruchomienie ręczne' }}"
 
@@ -39,9 +40,16 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Wyznacz numer wersji
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # pełna historia i tagi są potrzebne do wyliczenia wersji
+
+      - name: Wyznacz wersję (Semantic Versioning z historii commitów)
         id: version
-        run: echo "version=0.1.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(bash scripts/next-version.sh)
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "### 🏷️ Wersja: ${version}" >> "$GITHUB_STEP_SUMMARY"
 
   docker:
     name: Publikacja obrazu (GHCR)
@@ -126,3 +134,24 @@ jobs:
           done
           echo "::error::Aplikacja nie odpowiedziała wersją ${VERSION}"
           exit 1
+
+  release:
+    name: Tag i GitHub Release
+    # Wersja jest "zużywana" dopiero po udanym wdrożeniu i publikacji obrazu.
+    needs: [version, docker, deploy]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Utwórz tag v${{ env.VERSION }} i GitHub Release
+        run: |
+          gh release create "v${VERSION}" \
+            --target "${GITHUB_SHA}" \
+            --title "ProductApi v${VERSION}" \
+            --generate-notes \
+            --notes "Wdrożono do Azure App Service: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+          Obraz Docker: \`${IMAGE}:${VERSION}\`"
+          echo "### 📦 Release: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}" >> "$GITHUB_STEP_SUMMARY"
