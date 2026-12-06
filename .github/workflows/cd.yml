@@ -76,7 +76,8 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Podsumowanie
-        run: echo "🐳 Obraz: \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "🐳 Obraz: \`${IMAGE}:${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Wdrożenie do Azure App Service
@@ -99,7 +100,7 @@ jobs:
         run: >
           dotnet publish src/ProductApi/ProductApi.csproj
           --configuration Release --output publish
-          -p:Version=${VERSION}
+          "-p:Version=${VERSION}"
 
       - name: Wdrożenie do Azure App Service
         uses: azure/webapps-deploy@v3
