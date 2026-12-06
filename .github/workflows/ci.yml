@@ -1,0 +1,97 @@
+# CI: build, testy, raport z testów i Quality Gate.
+# Uruchamiany na każdym Pull Requeście do main oraz wywoływany z pipeline'u CD (workflow_call).
+name: CI
+run-name: "CI | ${{ github.event_name == 'pull_request' && format('PR #{0} {1}', github.event.pull_request.number, github.event.pull_request.title) || github.ref_name }}"
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+  checks: write          # raport testów w zakładce Checks
+  pull-requests: write   # komentarz z pokryciem kodu w PR
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  COVERAGE_THRESHOLD: 80   # Quality Gate: minimalne pokrycie linii kodu testami (%)
+
+jobs:
+  build-test:
+    name: Build, testy i Quality Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: "Quality Gate: formatowanie kodu"
+        run: dotnet format --verify-no-changes --no-restore --verbosity diagnostic
+
+      - name: "Build (Release, ostrzeżenia = błędy)"
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Testy + pokrycie kodu
+        run: >
+          dotnet test --configuration Release --no-build
+          --logger "trx;LogFileName=test-results.trx"
+          --collect "XPlat Code Coverage"
+          --results-directory TestResults
+
+      - name: Raport z wynikami testów
+        uses: dorny/test-reporter@v3
+        if: ${{ !cancelled() }}
+        with:
+          name: Wyniki testów
+          path: TestResults/*.trx
+          reporter: dotnet-trx
+          fail-on-error: true
+
+      - name: Raport pokrycia kodu
+        uses: danielpalme/ReportGenerator-GitHub-Action@5
+        if: ${{ !cancelled() }}
+        with:
+          reports: TestResults/**/coverage.cobertura.xml
+          targetdir: CoverageReport
+          reporttypes: Html;Cobertura;MarkdownSummaryGithub
+          assemblyfilters: +ProductApi;-ProductApi.Tests
+
+      - name: Pokrycie w podsumowaniu przebiegu
+        if: ${{ !cancelled() }}
+        run: cat CoverageReport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Komentarz z pokryciem w Pull Requeście
+        uses: marocchino/sticky-pull-request-comment@v3
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          header: coverage
+          path: CoverageReport/SummaryGithub.md
+
+      - name: "Quality Gate: pokrycie kodu >= ${{ env.COVERAGE_THRESHOLD }}%"
+        run: |
+          rate=$(grep -o -m1 'line-rate="[0-9.]*"' CoverageReport/Cobertura.xml | grep -o '[0-9.]*')
+          percent=$(awk -v r="$rate" 'BEGIN { printf "%.1f", r * 100 }')
+          echo "Pokrycie linii: ${percent}% (próg: ${COVERAGE_THRESHOLD}%)"
+          if awk -v p="$percent" -v t="$COVERAGE_THRESHOLD" 'BEGIN { exit !(p < t) }'; then
+            echo "::error::Quality Gate niespełniony: pokrycie ${percent}% < ${COVERAGE_THRESHOLD}%"
+            exit 1
+          fi
+          echo "### ✅ Quality Gate: pokrycie ${percent}% ≥ ${COVERAGE_THRESHOLD}%" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Artefakt z wynikami testów i raportem pokrycia
+        uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results
+          path: |
+            TestResults/
+            CoverageReport/
+          retention-days: 30
