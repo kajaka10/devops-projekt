@@ -16,7 +16,7 @@ public static class AppInfo
     /// <summary>Wersja aplikacji, np. "1.4.0" (bez sufiksu z hashem commita).</summary>
     public static string Version { get; } = ReadVersion();
 
-    /// <summary>Hash commita, z którego zbudowano aplikację (ustawiany w pipeline).</summary>
+    /// <summary>Skrócony hash commita (7 znaków), z którego zbudowano aplikację.</summary>
     public static string Commit { get; } = ReadCommit();
 
     private static string InformationalVersion =>
@@ -29,6 +29,6 @@ public static class AppInfo
     private static string ReadCommit()
     {
         var parts = InformationalVersion.Split('+');
-        return parts.Length > 1 ? parts[1] : "local";
+        return parts.Length > 1 ? parts[1][..Math.Min(7, parts[1].Length)] : "local";
     }
 }
