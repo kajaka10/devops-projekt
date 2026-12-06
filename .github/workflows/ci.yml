@@ -20,6 +20,17 @@ env:
   COVERAGE_THRESHOLD: 80   # Quality Gate: minimalne pokrycie linii kodu testami (%)
 
 jobs:
+  lint:
+    name: "Quality Gate: lint workflowów (actionlint)"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
+          ./actionlint -color
+
   build-test:
     name: Build, testy i Quality Gate
     runs-on: ubuntu-24.04
